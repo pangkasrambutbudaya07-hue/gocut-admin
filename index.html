@@ -72,36 +72,43 @@ async function muatMitra(){
  const area=document.getElementById('daftarMitra');
  area.innerHTML='<div class="card">Memuat data mitra...</div>';
 
- const {data,error}=await db
-  .from('gocut_partners')
-  .select('*')
-  .eq('verification_status','pending');
+ const {data,error}=await db.rpc('gocut_admin_list_pending');
 
  if(error){
-  area.innerHTML='<div class="card">Gagal memuat: '+error.message+'</div>';
+  area.textContent='Gagal memuat: '+error.message;
   return;
  }
 
  if(!data || data.length===0){
-  area.innerHTML='<div class="card">Belum ada mitra yang menunggu persetujuan.</div>';
+  area.textContent='Belum ada mitra yang menunggu persetujuan.';
   return;
  }
 
  area.innerHTML='';
+
  data.forEach(m=>{
   const card=document.createElement('div');
   card.className='card';
-  const id=document.createElement('p');
-  id.textContent='User ID: '+m.user_id;
-  const status=document.createElement('p');
-  status.textContent='Status: '+m.verification_status;
+
   const judul=document.createElement('h3');
   judul.textContent='Pendaftar GoCut';
-  card.append(judul,id,status);
+
+  const nama=document.createElement('p');
+  nama.textContent='Nama: '+(m.full_name||'-');
+
+  const wa=document.createElement('p');
+  wa.textContent='WhatsApp: '+(m.phone||'-');
+
+  const alamat=document.createElement('p');
+  alamat.textContent='Alamat: '+(m.address||'-');
+
+  const status=document.createElement('p');
+  status.textContent='Status: '+m.verification_status;
+
+  card.append(judul,nama,wa,alamat,status);
   area.append(card);
  });
 }
-
 async function logoutAdmin(){
  await db.auth.signOut();
  location.reload();
