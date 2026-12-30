@@ -1,0 +1,111 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoCut Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font-family:Arial,sans-serif}
+header{background:#181818;padding:20px;border-bottom:1px solid #b89545}
+.gold{color:#d8b45b}
+main{max-width:850px;margin:25px auto;padding:15px}
+.card{background:#1d1d1d;border:1px solid #383838;border-radius:13px;padding:20px;margin-bottom:15px}
+input{width:100%;padding:13px;margin:8px 0 15px;border:1px solid #555;border-radius:7px;background:#111;color:white}
+button{padding:12px 18px;border:0;border-radius:7px;background:#c5a04b;color:#111;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.outline{background:#333;color:white}
+.hidden{display:none}
+small{color:#bbb}
+</style>
+</head>
+<body>
+<header>
+<h2 class="gold">GoCut Admin</h2>
+<small>Panel pengelolaan mitra GoCut</small>
+</header>
+
+<main>
+<section id="login" class="card">
+<h3 class="gold">Login Administrator</h3>
+<label>Email admin</label>
+<input id="email" type="email" placeholder="Email admin">
+<label>Password</label>
+<input id="password" type="password" placeholder="Password">
+<button onclick="loginAdmin()">MASUK</button>
+<p id="pesan"></p>
+</section>
+
+<section id="dashboard" class="hidden">
+<div class="card">
+<h3 class="gold">Dashboard Mitra</h3>
+<p>Daftar mitra yang menunggu pemeriksaan.</p>
+<button onclick="muatMitra()">MUAT ULANG</button>
+<button class="outline" onclick="logoutAdmin()">KELUAR</button>
+</div>
+<div id="daftarMitra"></div>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://jfiouyyyadpkvvdvnbgc.supabase.co";
+const SUPABASE_KEY = "TEMPEL_PUBLISHABLE_KEY_YANG_SUDAH_DIPAKAI_DI_APLIKASI_MITRA";
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+async function loginAdmin(){
+ const email=document.getElementById('email').value.trim();
+ const password=document.getElementById('password').value;
+ const pesan=document.getElementById('pesan');
+ pesan.textContent='Memeriksa login...';
+
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error){pesan.textContent=error.message;return;}
+
+ document.getElementById('login').classList.add('hidden');
+ document.getElementById('dashboard').classList.remove('hidden');
+ await muatMitra();
+}
+
+async function muatMitra(){
+ const area=document.getElementById('daftarMitra');
+ area.innerHTML='<div class="card">Memuat data mitra...</div>';
+
+ const {data,error}=await db
+  .from('gocut_partners')
+  .select('*')
+  .eq('verification_status','pending');
+
+ if(error){
+  area.innerHTML='<div class="card">Gagal memuat: '+error.message+'</div>';
+  return;
+ }
+
+ if(!data || data.length===0){
+  area.innerHTML='<div class="card">Belum ada mitra yang menunggu persetujuan.</div>';
+  return;
+ }
+
+ area.innerHTML='';
+ data.forEach(m=>{
+  const card=document.createElement('div');
+  card.className='card';
+  const id=document.createElement('p');
+  id.textContent='User ID: '+m.user_id;
+  const status=document.createElement('p');
+  status.textContent='Status: '+m.verification_status;
+  const judul=document.createElement('h3');
+  judul.textContent='Pendaftar GoCut';
+  card.append(judul,id,status);
+  area.append(card);
+ });
+}
+
+async function logoutAdmin(){
+ await db.auth.signOut();
+ location.reload();
+}
+</script>
+</body>
+</html>
