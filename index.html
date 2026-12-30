@@ -105,7 +105,17 @@ async function muatMitra(){
   const status=document.createElement('p');
   status.textContent='Status: '+m.verification_status;
 
-  card.append(judul,nama,wa,alamat,status);
+    const setuju = document.createElement('button');
+  setuju.textContent = 'SETUJUI MITRA';
+  setuju.onclick = () => prosesMitra(m.user_id, 'approved');
+
+  const tolak = document.createElement('button');
+  tolak.textContent = 'TOLAK MITRA';
+  tolak.className = 'outline';
+  tolak.style.marginLeft = '10px';
+  tolak.onclick = () => prosesMitra(m.user_id, 'rejected');
+
+  card.append(judul,nama,wa,alamat,status,setuju,tolak);
   area.append(card);
  });
 }
