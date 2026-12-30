@@ -119,6 +119,29 @@ async function muatMitra(){
   area.append(card);
  });
 }
+ async function prosesMitra(userId, status) {
+  const tindakan = status === 'approved' ? 'MENYETUJUI' : 'MENOLAK';
+
+  if (!confirm('Yakin ingin ' + tindakan + ' mitra ini?')) {
+    return;
+  }
+
+  const { data, error } = await db.rpc(
+    'gocut_admin_review_partner',
+    {
+      p_user_id: userId,
+      p_status: status
+    }
+  );
+
+  if (error) {
+    alert('Gagal memproses mitra: ' + error.message);
+    return;
+  }
+
+  alert(data || 'Status mitra berhasil diperbarui.');
+  await muatMitra();
+ }
 async function logoutAdmin(){
  await db.auth.signOut();
  location.reload();
