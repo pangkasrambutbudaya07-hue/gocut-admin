@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GoCut Admin</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <style>
 *{box-sizing:border-box}
@@ -24,11 +25,12 @@ small{color:#bbb}
 .stat{background:#151515;border:1px solid #444;border-radius:10px;padding:16px}
 .stat p{color:#bbb;margin:0 0 10px;font-size:14px}
 .stat h2{margin:0;color:#d8b45b;font-size:22px;overflow-wrap:anywhere}
-.section-title{margin-top:0}
+.chart-box{position:relative;width:100%;height:260px;margin-top:15px}
 @media(max-width:500px){
  .stat-grid{grid-template-columns:1fr 1fr}
  .stat{padding:12px}
  .stat h2{font-size:18px}
+ .chart-box{height:230px}
 }
 </style>
 </head>
@@ -58,31 +60,59 @@ small{color:#bbb}
 <h3 class="gold">Dashboard Keuangan GoCut</h3>
 
 <div class="stat-grid">
-
 <div class="stat">
 <p>Total Omzet Terbayar</p>
 <h2 id="totalOmzet">Rp0</h2>
 </div>
-
 <div class="stat">
 <p>Total Komisi GoCut</p>
 <h2 id="totalKomisiDashboard">Rp0</h2>
 </div>
-
 <div class="stat">
 <p>Pesanan Selesai</p>
 <h2 id="jumlahPesananSelesai">0</h2>
 </div>
-
 <div class="stat">
 <p>Mitra Sedang Online</p>
 <h2 id="jumlahMitraAktif">0</h2>
 </div>
-
 </div>
 
 <p id="pesanKeuangan" class="gold"></p>
 <button onclick="muatDashboardKeuangan()">MUAT ULANG KEUANGAN</button>
+</div>
+
+<div class="card">
+<h3 class="gold">Grafik Keuangan Harian</h3>
+<p><small>Perkembangan 30 hari terakhir</small></p>
+
+<h4>Omzet Harian</h4>
+<div class="chart-box">
+<canvas id="grafikOmzetHarian"></canvas>
+</div>
+
+<h4>Komisi GoCut Harian</h4>
+<div class="chart-box">
+<canvas id="grafikKomisiHarian"></canvas>
+</div>
+</div>
+
+<div class="card">
+<h3 class="gold">Grafik Keuangan Bulanan</h3>
+<p><small>Perkembangan 6 bulan terakhir</small></p>
+
+<h4>Omzet Bulanan</h4>
+<div class="chart-box">
+<canvas id="grafikOmzetBulanan"></canvas>
+</div>
+
+<h4>Komisi GoCut Bulanan</h4>
+<div class="chart-box">
+<canvas id="grafikKomisiBulanan"></canvas>
+</div>
+
+<p id="pesanGrafik"></p>
+<button onclick="muatGrafikKeuangan()">MUAT ULANG GRAFIK</button>
 </div>
 
 <div class="card">
@@ -96,14 +126,10 @@ small{color:#bbb}
 
 <div class="card">
 <h3 class="gold">Laporan Komisi GoCut</h3>
-
 <p>Total Komisi GoCut:</p>
 <h2 id="totalKomisi" class="gold">Rp0</h2>
-
 <p id="jumlahTransaksi">Jumlah transaksi: 0</p>
-
 <button onclick="muatLaporanKomisi()">MUAT LAPORAN</button>
-
 <div id="daftarKomisi"></div>
 </div>
 
@@ -119,6 +145,8 @@ const db = window.supabase.createClient(
  SUPABASE_KEY
 );
 
+let grafik = {};
+
 function rupiah(nilai){
  return 'Rp'+Number(nilai||0).toLocaleString('id-ID');
 }
@@ -131,8 +159,7 @@ async function loginAdmin(){
  pesan.textContent='Memeriksa login...';
 
  const {data,error}=await db.auth.signInWithPassword({
-  email,
-  password
+  email,password
  });
 
  if(error){
@@ -146,11 +173,11 @@ async function loginAdmin(){
  await muatMitra();
  await muatLaporanKomisi();
  await muatDashboardKeuangan();
+ await muatGrafikKeuangan();
 }
 
 async function muatDashboardKeuangan(){
  const pesan=document.getElementById('pesanKeuangan');
-
  pesan.textContent='Memuat data keuangan...';
 
  const {data,error}=await db.rpc(
@@ -182,6 +209,122 @@ async function muatDashboardKeuangan(){
   Number(hasil.jumlah_mitra_aktif||0).toLocaleString('id-ID');
 
  pesan.textContent='Data keuangan berhasil diperbarui.';
+}
+
+async function muatGrafikKeuangan(){
+ const pesan=document.getElementById('pesanGrafik');
+ pesan.textContent='Memuat grafik...';
+
+ const {data,error}=await db.rpc(
+  'gocut_admin_chart_report'
+ );
+
+ if(error){
+  pesan.textContent='Gagal memuat grafik: '+error.message;
+  return;
+ }
+
+ const daftar=data||[];
+
+ const harian=daftar.filter(x=>x.periode==='harian');
+ const bulanan=daftar.filter(x=>x.periode==='bulanan');
+
+ function buatGrafik(id,label,labels,values){
+  const canvas=document.getElementById(id);
+
+  if(grafik[id]){
+   grafik[id].destroy();
+  }
+
+  grafik[id]=new Chart(canvas,{
+   type:'bar',
+   data:{
+    labels:labels,
+    datasets:[{
+     label:label,
+     data:values,
+     backgroundColor:'#c5a04b',
+     borderColor:'#d8b45b',
+     borderWidth:1,
+     borderRadius:5
+    }]
+   },
+   options:{
+    responsive:true,
+    maintainAspectRatio:false,
+    plugins:{
+     legend:{
+      labels:{color:'#fff'}
+     },
+     tooltip:{
+      callbacks:{
+       label:function(context){
+        return label+': '+rupiah(context.raw);
+       }
+      }
+     }
+    },
+    scales:{
+     x:{
+      ticks:{color:'#bbb',maxRotation:45,minRotation:0},
+      grid:{color:'#333'}
+     },
+     y:{
+      beginAtZero:true,
+      ticks:{
+       color:'#bbb',
+       callback:function(value){
+        return rupiah(value);
+       }
+      },
+      grid:{color:'#333'}
+     }
+    }
+   }
+  });
+ }
+
+ const formatTanggal=tanggal=>
+  new Date(tanggal+'T12:00:00').toLocaleDateString(
+   'id-ID',
+   {day:'2-digit',month:'short'}
+  );
+
+ const formatBulan=tanggal=>
+  new Date(tanggal+'T12:00:00').toLocaleDateString(
+   'id-ID',
+   {month:'short',year:'2-digit'}
+  );
+
+ buatGrafik(
+  'grafikOmzetHarian',
+  'Omzet Harian',
+  harian.map(x=>formatTanggal(x.tanggal)),
+  harian.map(x=>Number(x.omzet||0))
+ );
+
+ buatGrafik(
+  'grafikKomisiHarian',
+  'Komisi Harian',
+  harian.map(x=>formatTanggal(x.tanggal)),
+  harian.map(x=>Number(x.komisi||0))
+ );
+
+ buatGrafik(
+  'grafikOmzetBulanan',
+  'Omzet Bulanan',
+  bulanan.map(x=>formatBulan(x.tanggal)),
+  bulanan.map(x=>Number(x.omzet||0))
+ );
+
+ buatGrafik(
+  'grafikKomisiBulanan',
+  'Komisi Bulanan',
+  bulanan.map(x=>formatBulan(x.tanggal)),
+  bulanan.map(x=>Number(x.komisi||0))
+ );
+
+ pesan.textContent='Grafik berhasil diperbarui.';
 }
 
 async function muatMitra(){
@@ -257,7 +400,6 @@ async function prosesMitra(userId,status){
  }
 
  alert(data||'Status mitra berhasil diperbarui.');
-
  await muatMitra();
  await muatDashboardKeuangan();
 }
