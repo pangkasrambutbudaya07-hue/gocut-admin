@@ -26,6 +26,9 @@ small{color:#bbb}
 .stat p{color:#bbb;margin:0 0 10px;font-size:14px}
 .stat h2{margin:0;color:#d8b45b;font-size:22px;overflow-wrap:anywhere}
 .chart-box{position:relative;width:100%;height:260px;margin-top:15px}
+.order-item{background:#151515;border:1px solid #444;border-radius:10px;padding:15px;margin:12px 0;overflow-wrap:anywhere}
+.order-item p{margin:8px 0}
+.status{color:#d8b45b;font-weight:bold}
 @media(max-width:500px){
  .stat-grid{grid-template-columns:1fr 1fr}
  .stat{padding:12px}
@@ -85,34 +88,33 @@ small{color:#bbb}
 <div class="card">
 <h3 class="gold">Grafik Keuangan Harian</h3>
 <p><small>Perkembangan 30 hari terakhir</small></p>
-
 <h4>Omzet Harian</h4>
-<div class="chart-box">
-<canvas id="grafikOmzetHarian"></canvas>
-</div>
-
+<div class="chart-box"><canvas id="grafikOmzetHarian"></canvas></div>
 <h4>Komisi GoCut Harian</h4>
-<div class="chart-box">
-<canvas id="grafikKomisiHarian"></canvas>
-</div>
+<div class="chart-box"><canvas id="grafikKomisiHarian"></canvas></div>
 </div>
 
 <div class="card">
 <h3 class="gold">Grafik Keuangan Bulanan</h3>
 <p><small>Perkembangan 6 bulan terakhir</small></p>
-
 <h4>Omzet Bulanan</h4>
-<div class="chart-box">
-<canvas id="grafikOmzetBulanan"></canvas>
-</div>
-
+<div class="chart-box"><canvas id="grafikOmzetBulanan"></canvas></div>
 <h4>Komisi GoCut Bulanan</h4>
-<div class="chart-box">
-<canvas id="grafikKomisiBulanan"></canvas>
-</div>
-
+<div class="chart-box"><canvas id="grafikKomisiBulanan"></canvas></div>
 <p id="pesanGrafik"></p>
 <button onclick="muatGrafikKeuangan()">MUAT ULANG GRAFIK</button>
+</div>
+
+<div class="card">
+<h3 class="gold">Laporan Pesanan GoCut</h3>
+<p>Seluruh transaksi pesanan pelanggan.</p>
+
+<button onclick="muatLaporanPesanan()">MUAT LAPORAN PESANAN</button>
+
+<p id="jumlahLaporanPesanan">Jumlah pesanan: 0</p>
+<div id="daftarPesananAdmin">
+<p>Tekan muat laporan untuk melihat pesanan.</p>
+</div>
 </div>
 
 <div class="card">
@@ -151,6 +153,11 @@ function rupiah(nilai){
  return 'Rp'+Number(nilai||0).toLocaleString('id-ID');
 }
 
+function tanggalIndonesia(nilai){
+ if(!nilai) return '-';
+ return new Date(nilai).toLocaleString('id-ID');
+}
+
 async function loginAdmin(){
  const email=document.getElementById('email').value.trim();
  const password=document.getElementById('password').value;
@@ -174,6 +181,7 @@ async function loginAdmin(){
  await muatLaporanKomisi();
  await muatDashboardKeuangan();
  await muatGrafikKeuangan();
+ await muatLaporanPesanan();
 }
 
 async function muatDashboardKeuangan(){
@@ -215,9 +223,7 @@ async function muatGrafikKeuangan(){
  const pesan=document.getElementById('pesanGrafik');
  pesan.textContent='Memuat grafik...';
 
- const {data,error}=await db.rpc(
-  'gocut_admin_chart_report'
- );
+ const {data,error}=await db.rpc('gocut_admin_chart_report');
 
  if(error){
   pesan.textContent='Gagal memuat grafik: '+error.message;
@@ -225,16 +231,13 @@ async function muatGrafikKeuangan(){
  }
 
  const daftar=data||[];
-
  const harian=daftar.filter(x=>x.periode==='harian');
  const bulanan=daftar.filter(x=>x.periode==='bulanan');
 
  function buatGrafik(id,label,labels,values){
   const canvas=document.getElementById(id);
 
-  if(grafik[id]){
-   grafik[id].destroy();
-  }
+  if(grafik[id]) grafik[id].destroy();
 
   grafik[id]=new Chart(canvas,{
    type:'bar',
@@ -253,14 +256,10 @@ async function muatGrafikKeuangan(){
     responsive:true,
     maintainAspectRatio:false,
     plugins:{
-     legend:{
-      labels:{color:'#fff'}
-     },
+     legend:{labels:{color:'#fff'}},
      tooltip:{
       callbacks:{
-       label:function(context){
-        return label+': '+rupiah(context.raw);
-       }
+       label:context=>label+': '+rupiah(context.raw)
       }
      }
     },
@@ -273,9 +272,7 @@ async function muatGrafikKeuangan(){
       beginAtZero:true,
       ticks:{
        color:'#bbb',
-       callback:function(value){
-        return rupiah(value);
-       }
+       callback:value=>rupiah(value)
       },
       grid:{color:'#333'}
      }
@@ -286,45 +283,103 @@ async function muatGrafikKeuangan(){
 
  const formatTanggal=tanggal=>
   new Date(tanggal+'T12:00:00').toLocaleDateString(
-   'id-ID',
-   {day:'2-digit',month:'short'}
+   'id-ID',{day:'2-digit',month:'short'}
   );
 
  const formatBulan=tanggal=>
   new Date(tanggal+'T12:00:00').toLocaleDateString(
-   'id-ID',
-   {month:'short',year:'2-digit'}
+   'id-ID',{month:'short',year:'2-digit'}
   );
 
  buatGrafik(
-  'grafikOmzetHarian',
-  'Omzet Harian',
+  'grafikOmzetHarian','Omzet Harian',
   harian.map(x=>formatTanggal(x.tanggal)),
   harian.map(x=>Number(x.omzet||0))
  );
 
  buatGrafik(
-  'grafikKomisiHarian',
-  'Komisi Harian',
+  'grafikKomisiHarian','Komisi Harian',
   harian.map(x=>formatTanggal(x.tanggal)),
   harian.map(x=>Number(x.komisi||0))
  );
 
  buatGrafik(
-  'grafikOmzetBulanan',
-  'Omzet Bulanan',
+  'grafikOmzetBulanan','Omzet Bulanan',
   bulanan.map(x=>formatBulan(x.tanggal)),
   bulanan.map(x=>Number(x.omzet||0))
  );
 
  buatGrafik(
-  'grafikKomisiBulanan',
-  'Komisi Bulanan',
+  'grafikKomisiBulanan','Komisi Bulanan',
   bulanan.map(x=>formatBulan(x.tanggal)),
   bulanan.map(x=>Number(x.komisi||0))
  );
 
  pesan.textContent='Grafik berhasil diperbarui.';
+}
+
+async function muatLaporanPesanan(){
+ const area=document.getElementById('daftarPesananAdmin');
+ const jumlah=document.getElementById('jumlahLaporanPesanan');
+
+ area.innerHTML='<p>Memuat laporan pesanan...</p>';
+
+ const {data,error}=await db.rpc('gocut_admin_order_report');
+
+ if(error){
+  area.textContent='Gagal memuat laporan: '+error.message;
+  return;
+ }
+
+ const daftar=data||[];
+ jumlah.textContent='Jumlah pesanan: '+daftar.length;
+
+ if(daftar.length===0){
+  area.innerHTML='<p>Belum ada pesanan GoCut.</p>';
+  return;
+ }
+
+ area.innerHTML='';
+
+ daftar.forEach(item=>{
+  const card=document.createElement('div');
+  card.className='order-item';
+
+  const judul=document.createElement('h3');
+  judul.className='gold';
+  judul.textContent='Detail Pesanan';
+
+  const fields=[
+   ['ID Pesanan',item.order_id],
+   ['Nama Pelanggan',item.customer_name],
+   ['WhatsApp',item.customer_phone],
+   ['Nama Mitra',item.partner_name],
+   ['Alamat Layanan',item.service_address],
+   ['Jenis Pangkas',item.service_type],
+   ['Jumlah Orang',item.people_count],
+   ['Total Harga',rupiah(item.total_amount)],
+   ['Status Pesanan',item.order_status],
+   ['Status Pembayaran',item.payment_status],
+   ['Tanggal Pesanan',tanggalIndonesia(item.order_date)]
+  ];
+
+  card.appendChild(judul);
+
+  fields.forEach(field=>{
+   const p=document.createElement('p');
+   const label=document.createElement('strong');
+   label.textContent=field[0]+': ';
+   p.appendChild(label);
+   p.appendChild(document.createTextNode(
+    field[1]===null || field[1]===undefined || field[1]===''
+     ? '-'
+     : String(field[1])
+   ));
+   card.appendChild(p);
+  });
+
+  area.appendChild(card);
+ });
 }
 
 async function muatMitra(){
@@ -382,16 +437,11 @@ async function muatMitra(){
 async function prosesMitra(userId,status){
  const tindakan=status==='approved'?'MENYETUJUI':'MENOLAK';
 
- if(!confirm('Yakin ingin '+tindakan+' mitra ini?')){
-  return;
- }
+ if(!confirm('Yakin ingin '+tindakan+' mitra ini?')) return;
 
  const {data,error}=await db.rpc(
   'gocut_admin_review_partner',
-  {
-   p_user_id:userId,
-   p_status:status
-  }
+  {p_user_id:userId,p_status:status}
  );
 
  if(error){
@@ -412,9 +462,7 @@ async function muatLaporanKomisi(){
  area.innerHTML='<p>Memuat laporan...</p>';
  total.textContent='Menghitung...';
 
- const {data,error}=await db.rpc(
-  'gocut_admin_commission_report'
- );
+ const {data,error}=await db.rpc('gocut_admin_commission_report');
 
  if(error){
   area.textContent='Gagal memuat laporan: '+error.message;
@@ -459,7 +507,7 @@ async function muatLaporanKomisi(){
   const tanggal=document.createElement('p');
   tanggal.textContent='Tanggal: '+(
    item.transaction_date
-    ? new Date(item.transaction_date).toLocaleString('id-ID')
+    ? tanggalIndonesia(item.transaction_date)
     : '-'
   );
 
