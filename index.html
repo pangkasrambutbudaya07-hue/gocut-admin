@@ -15,7 +15,7 @@ header{background:#181818;padding:20px;border-bottom:1px solid #b89545}
 .gold{color:#d8b45b}
 main{max-width:850px;margin:25px auto;padding:15px}
 .card{background:#1d1d1d;border:1px solid #383838;border-radius:13px;padding:20px;margin-bottom:15px}
-input,select{width:100%;padding:13px;margin:8px 0 15px;border:1px solid #555;border-radius:7px;background:#111;color:white}
+input{width:100%;padding:13px;margin:8px 0 15px;border:1px solid #555;border-radius:7px;background:#111;color:white}
 button{padding:12px 18px;border:0;border-radius:7px;background:#c5a04b;color:#111;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.5}
 .outline{background:#333;color:white}
@@ -28,6 +28,7 @@ small{color:#bbb}
 .chart-box{position:relative;width:100%;height:260px;margin-top:15px}
 .order-item{background:#151515;border:1px solid #444;border-radius:10px;padding:15px;margin:12px 0;overflow-wrap:anywhere}
 .order-item p{margin:8px 0}
+.status{color:#d8b45b;font-weight:bold}
 @media(max-width:500px){
  .stat-grid{grid-template-columns:1fr 1fr}
  .stat{padding:12px}
@@ -60,12 +61,26 @@ small{color:#bbb}
 
 <div class="card">
 <h3 class="gold">Dashboard Keuangan GoCut</h3>
+
 <div class="stat-grid">
-<div class="stat"><p>Total Omzet Terbayar</p><h2 id="totalOmzet">Rp0</h2></div>
-<div class="stat"><p>Total Komisi GoCut</p><h2 id="totalKomisiDashboard">Rp0</h2></div>
-<div class="stat"><p>Pesanan Selesai</p><h2 id="jumlahPesananSelesai">0</h2></div>
-<div class="stat"><p>Mitra Sedang Online</p><h2 id="jumlahMitraAktif">0</h2></div>
+<div class="stat">
+<p>Total Omzet Terbayar</p>
+<h2 id="totalOmzet">Rp0</h2>
 </div>
+<div class="stat">
+<p>Total Komisi GoCut</p>
+<h2 id="totalKomisiDashboard">Rp0</h2>
+</div>
+<div class="stat">
+<p>Pesanan Selesai</p>
+<h2 id="jumlahPesananSelesai">0</h2>
+</div>
+<div class="stat">
+<p>Mitra Sedang Online</p>
+<h2 id="jumlahMitraAktif">0</h2>
+</div>
+</div>
+
 <p id="pesanKeuangan" class="gold"></p>
 <button onclick="muatDashboardKeuangan()">MUAT ULANG KEUANGAN</button>
 </div>
@@ -90,39 +105,24 @@ small{color:#bbb}
 <button onclick="muatGrafikKeuangan()">MUAT ULANG GRAFIK</button>
 </div>
 
-<!-- TOP UP MITRA -->
-<div class="card">
-<h3 class="gold">Pembelian Saldo Mitra</h3>
-<p>Catat top up setelah pembayaran mitra diterima Admin.</p>
-
-<label>ID Mitra</label>
-<input id="topupPartnerId" placeholder="Masukkan ID Mitra">
-
-<label>Nominal Pembelian Saldo</label>
-<select id="topupAmount">
-<option value="">Pilih nominal saldo</option>
-<option value="5000">Rp5.000</option>
-<option value="10000">Rp10.000</option>
-<option value="15000">Rp15.000</option>
-<option value="20000">Rp20.000</option>
-<option value="25000">Rp25.000</option>
-<option value="30000">Rp30.000</option>
-<option value="35000">Rp35.000</option>
-<option value="40000">Rp40.000</option>
-<option value="45000">Rp45.000</option>
-<option value="50000">Rp50.000</option>
-</select>
-
-<button id="tombolTopup" onclick="prosesTopup()">PROSES TOP UP</button>
-<p id="pesanTopup"></p>
-</div>
-
 <div class="card">
 <h3 class="gold">Laporan Pesanan GoCut</h3>
 <p>Seluruh transaksi pesanan pelanggan.</p>
 <button onclick="muatLaporanPesanan()">MUAT LAPORAN PESANAN</button>
 <p id="jumlahLaporanPesanan">Jumlah pesanan: 0</p>
-<div id="daftarPesananAdmin"><p>Tekan muat laporan untuk melihat pesanan.</p></div>
+<div id="daftarPesananAdmin">
+<p>Tekan muat laporan untuk melihat pesanan.</p>
+</div>
+</div>
+
+<div class="card">
+<h3 class="gold">Pengajuan Top Up Mitra</h3>
+<p>Pengajuan dari aplikasi mitra akan terbaca otomatis berdasarkan ID mitra yang tersimpan.</p>
+<button onclick="muatPengajuanTopup()">MUAT PENGAJUAN TOP UP</button>
+<p id="jumlahPengajuanTopup">Menunggu data...</p>
+<div id="daftarPengajuanTopup">
+<p>Memuat pengajuan top up...</p>
+</div>
 </div>
 
 <div class="card">
@@ -147,18 +147,22 @@ small{color:#bbb}
 </main>
 
 <script>
-const SUPABASE_URL="https://jfiouyyyadpkvvdvnbgc.supabase.co";
-const SUPABASE_KEY="sb_publishable_tIBdXI2mM8XOQfprBmTi2w_vI8taKEp";
+const SUPABASE_URL = "https://jfiouyyyadpkvvdvnbgc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_tIBdXI2mM8XOQfprBmTi2w_vI8taKEp";
 
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let grafik={};
+const db = window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY
+);
+
+let grafik = {};
 
 function rupiah(nilai){
  return 'Rp'+Number(nilai||0).toLocaleString('id-ID');
 }
 
 function tanggalIndonesia(nilai){
- if(!nilai)return '-';
+ if(!nilai) return '-';
  return new Date(nilai).toLocaleString('id-ID');
 }
 
@@ -169,7 +173,9 @@ async function loginAdmin(){
 
  pesan.textContent='Memeriksa login...';
 
- const {data,error}=await db.auth.signInWithPassword({email,password});
+ const {data,error}=await db.auth.signInWithPassword({
+  email,password
+ });
 
  if(error){
   pesan.textContent=error.message;
@@ -184,73 +190,42 @@ async function loginAdmin(){
  await muatDashboardKeuangan();
  await muatGrafikKeuangan();
  await muatLaporanPesanan();
-}
 
-async function prosesTopup(){
- const partnerId=document.getElementById('topupPartnerId').value.trim();
- const amount=Number(document.getElementById('topupAmount').value);
- const pesan=document.getElementById('pesanTopup');
- const tombol=document.getElementById('tombolTopup');
-
- if(!partnerId){
-  pesan.textContent='Masukkan ID Mitra terlebih dahulu.';
-  return;
- }
-
- if(!Number.isInteger(amount)||amount<5000||amount>50000){
-  pesan.textContent='Pilih nominal Rp5.000 sampai Rp50.000.';
-  return;
- }
-
- if(!confirm('Pastikan pembayaran sudah diterima Admin. Catat top up '+rupiah(amount)+' untuk mitra ini?')){
-  return;
- }
-
- tombol.disabled=true;
- pesan.textContent='Memproses top up...';
-
- const {data,error}=await db.rpc(
-  'gocut_admin_topup_partner',
-  {
-   p_partner_id:partnerId,
-   p_amount:amount
-  }
- );
-
- tombol.disabled=false;
-
- if(error){
-  pesan.textContent='Gagal top up: '+error.message;
-  return;
- }
-
- pesan.textContent='Top up '+rupiah(amount)+' berhasil dicatat.';
-
- document.getElementById('topupPartnerId').value='';
- document.getElementById('topupAmount').value='';
+ // Otomatis membaca pengajuan top up mitra setelah login
+ await muatPengajuanTopup();
 }
 
 async function muatDashboardKeuangan(){
  const pesan=document.getElementById('pesanKeuangan');
  pesan.textContent='Memuat data keuangan...';
 
- const {data,error}=await db.rpc('gocut_admin_finance_dashboard');
+ const {data,error}=await db.rpc(
+  'gocut_admin_finance_dashboard'
+ );
 
  if(error){
   pesan.textContent='Gagal memuat keuangan: '+error.message;
   return;
  }
 
- const hasil=data&&data.length?data[0]:null;
+ const hasil=data && data.length ? data[0] : null;
+
  if(!hasil){
   pesan.textContent='Data dashboard belum tersedia.';
   return;
  }
 
- document.getElementById('totalOmzet').textContent=rupiah(hasil.total_omzet);
- document.getElementById('totalKomisiDashboard').textContent=rupiah(hasil.total_komisi);
- document.getElementById('jumlahPesananSelesai').textContent=Number(hasil.jumlah_pesanan_selesai||0).toLocaleString('id-ID');
- document.getElementById('jumlahMitraAktif').textContent=Number(hasil.jumlah_mitra_aktif||0).toLocaleString('id-ID');
+ document.getElementById('totalOmzet').textContent=
+  rupiah(hasil.total_omzet);
+
+ document.getElementById('totalKomisiDashboard').textContent=
+  rupiah(hasil.total_komisi);
+
+ document.getElementById('jumlahPesananSelesai').textContent=
+  Number(hasil.jumlah_pesanan_selesai||0).toLocaleString('id-ID');
+
+ document.getElementById('jumlahMitraAktif').textContent=
+  Number(hasil.jumlah_mitra_aktif||0).toLocaleString('id-ID');
 
  pesan.textContent='Data keuangan berhasil diperbarui.';
 }
@@ -272,14 +247,15 @@ async function muatGrafikKeuangan(){
 
  function buatGrafik(id,label,labels,values){
   const canvas=document.getElementById(id);
-  if(grafik[id])grafik[id].destroy();
+
+  if(grafik[id]) grafik[id].destroy();
 
   grafik[id]=new Chart(canvas,{
    type:'bar',
    data:{
-    labels,
+    labels:labels,
     datasets:[{
-     label,
+     label:label,
      data:values,
      backgroundColor:'#c5a04b',
      borderColor:'#d8b45b',
@@ -299,20 +275,56 @@ async function muatGrafikKeuangan(){
      }
     },
     scales:{
-     x:{ticks:{color:'#bbb',maxRotation:45,minRotation:0},grid:{color:'#333'}},
-     y:{beginAtZero:true,ticks:{color:'#bbb',callback:value=>rupiah(value)},grid:{color:'#333'}}
+     x:{
+      ticks:{color:'#bbb',maxRotation:45,minRotation:0},
+      grid:{color:'#333'}
+     },
+     y:{
+      beginAtZero:true,
+      ticks:{
+       color:'#bbb',
+       callback:value=>rupiah(value)
+      },
+      grid:{color:'#333'}
+     }
     }
    }
   });
  }
 
- const formatTanggal=tanggal=>new Date(tanggal+'T12:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short'});
- const formatBulan=tanggal=>new Date(tanggal+'T12:00:00').toLocaleDateString('id-ID',{month:'short',year:'2-digit'});
+ const formatTanggal=tanggal=>
+  new Date(tanggal+'T12:00:00').toLocaleDateString(
+   'id-ID',{day:'2-digit',month:'short'}
+  );
 
- buatGrafik('grafikOmzetHarian','Omzet Harian',harian.map(x=>formatTanggal(x.tanggal)),harian.map(x=>Number(x.omzet||0)));
- buatGrafik('grafikKomisiHarian','Komisi Harian',harian.map(x=>formatTanggal(x.tanggal)),harian.map(x=>Number(x.komisi||0)));
- buatGrafik('grafikOmzetBulanan','Omzet Bulanan',bulanan.map(x=>formatBulan(x.tanggal)),bulanan.map(x=>Number(x.omzet||0)));
- buatGrafik('grafikKomisiBulanan','Komisi Bulanan',bulanan.map(x=>formatBulan(x.tanggal)),bulanan.map(x=>Number(x.komisi||0)));
+ const formatBulan=tanggal=>
+  new Date(tanggal+'T12:00:00').toLocaleDateString(
+   'id-ID',{month:'short',year:'2-digit'}
+  );
+
+ buatGrafik(
+  'grafikOmzetHarian','Omzet Harian',
+  harian.map(x=>formatTanggal(x.tanggal)),
+  harian.map(x=>Number(x.omzet||0))
+ );
+
+ buatGrafik(
+  'grafikKomisiHarian','Komisi Harian',
+  harian.map(x=>formatTanggal(x.tanggal)),
+  harian.map(x=>Number(x.komisi||0))
+ );
+
+ buatGrafik(
+  'grafikOmzetBulanan','Omzet Bulanan',
+  bulanan.map(x=>formatBulan(x.tanggal)),
+  bulanan.map(x=>Number(x.omzet||0))
+ );
+
+ buatGrafik(
+  'grafikKomisiBulanan','Komisi Bulanan',
+  bulanan.map(x=>formatBulan(x.tanggal)),
+  bulanan.map(x=>Number(x.komisi||0))
+ );
 
  pesan.textContent='Grafik berhasil diperbarui.';
 }
@@ -320,6 +332,7 @@ async function muatGrafikKeuangan(){
 async function muatLaporanPesanan(){
  const area=document.getElementById('daftarPesananAdmin');
  const jumlah=document.getElementById('jumlahLaporanPesanan');
+
  area.innerHTML='<p>Memuat laporan pesanan...</p>';
 
  const {data,error}=await db.rpc('gocut_admin_order_report');
@@ -332,7 +345,7 @@ async function muatLaporanPesanan(){
  const daftar=data||[];
  jumlah.textContent='Jumlah pesanan: '+daftar.length;
 
- if(!daftar.length){
+ if(daftar.length===0){
   area.innerHTML='<p>Belum ada pesanan GoCut.</p>';
   return;
  }
@@ -346,7 +359,6 @@ async function muatLaporanPesanan(){
   const judul=document.createElement('h3');
   judul.className='gold';
   judul.textContent='Detail Pesanan';
-  card.appendChild(judul);
 
   const fields=[
    ['ID Pesanan',item.order_id],
@@ -362,14 +374,17 @@ async function muatLaporanPesanan(){
    ['Tanggal Pesanan',tanggalIndonesia(item.order_date)]
   ];
 
+  card.appendChild(judul);
+
   fields.forEach(field=>{
    const p=document.createElement('p');
    const label=document.createElement('strong');
    label.textContent=field[0]+': ';
    p.appendChild(label);
    p.appendChild(document.createTextNode(
-    field[1]===null||field[1]===undefined||field[1]===''
-     ? '-':String(field[1])
+    field[1]===null || field[1]===undefined || field[1]===''
+     ? '-'
+     : String(field[1])
    ));
    card.appendChild(p);
   });
@@ -389,7 +404,7 @@ async function muatMitra(){
   return;
  }
 
- if(!data||data.length===0){
+ if(!data || data.length===0){
   area.textContent='Belum ada mitra yang menunggu persetujuan.';
   return;
  }
@@ -432,7 +447,8 @@ async function muatMitra(){
 
 async function prosesMitra(userId,status){
  const tindakan=status==='approved'?'MENYETUJUI':'MENOLAK';
- if(!confirm('Yakin ingin '+tindakan+' mitra ini?'))return;
+
+ if(!confirm('Yakin ingin '+tindakan+' mitra ini?')) return;
 
  const {data,error}=await db.rpc(
   'gocut_admin_review_partner',
@@ -467,12 +483,15 @@ async function muatLaporanKomisi(){
  }
 
  const daftar=data||[];
- const totalKomisi=daftar.reduce((sum,item)=>sum+Number(item.commission_amount||0),0);
+
+ const totalKomisi=daftar.reduce(
+  (sum,item)=>sum+Number(item.commission_amount||0),0
+ );
 
  total.textContent=rupiah(totalKomisi);
  jumlah.textContent='Jumlah transaksi: '+daftar.length;
 
- if(!daftar.length){
+ if(daftar.length===0){
   area.innerHTML='<p>Belum ada komisi GoCut.</p>';
   return;
  }
@@ -497,11 +516,124 @@ async function muatLaporanKomisi(){
   pesanan.textContent='ID Pesanan: '+(item.order_id||'-');
 
   const tanggal=document.createElement('p');
-  tanggal.textContent='Tanggal: '+(item.transaction_date?tanggalIndonesia(item.transaction_date):'-');
+  tanggal.textContent='Tanggal: '+(
+   item.transaction_date
+    ? tanggalIndonesia(item.transaction_date)
+    : '-'
+  );
 
   card.append(judul,nilai,mitra,pesanan,tanggal);
   area.append(card);
  });
+}
+
+async function muatPengajuanTopup(){
+ const area=document.getElementById('daftarPengajuanTopup');
+ const jumlah=document.getElementById('jumlahPengajuanTopup');
+
+ area.textContent='Memuat pengajuan top up...';
+ jumlah.textContent='Mengambil data...';
+
+ const {data,error}=await db
+  .from('gocut_topups')
+  .select('id,partner_id,amount,proof_url,status,created_at')
+  .eq('status','pending')
+  .order('created_at',{ascending:false});
+
+ if(error){
+  area.textContent='Gagal memuat pengajuan: '+error.message;
+  jumlah.textContent='Jumlah pengajuan: 0';
+  return;
+ }
+
+ const daftar=data||[];
+ jumlah.textContent='Jumlah pengajuan menunggu: '+daftar.length;
+ area.innerHTML='';
+
+ if(daftar.length===0){
+  area.textContent='Belum ada pengajuan top up yang menunggu persetujuan.';
+  return;
+ }
+
+ for(const item of daftar){
+  const card=document.createElement('div');
+  card.className='order-item';
+
+  const judul=document.createElement('h3');
+  judul.className='gold';
+  judul.textContent='Pengajuan Top Up';
+
+  const id=document.createElement('p');
+  id.textContent='ID Pengajuan: '+item.id;
+
+  const mitra=document.createElement('p');
+  mitra.textContent='ID Mitra: '+item.partner_id;
+
+  const nominal=document.createElement('p');
+  nominal.textContent='Nominal: '+rupiah(item.amount);
+
+  const waktu=document.createElement('p');
+  waktu.textContent='Tanggal: '+tanggalIndonesia(item.created_at);
+
+  const status=document.createElement('p');
+  status.textContent='Status: Menunggu persetujuan';
+
+  card.append(judul,id,mitra,nominal,waktu,status);
+
+  if(item.proof_url){
+   const {data:linkData,error:linkError}=await db.storage
+    .from('gocut-topup-proofs')
+    .createSignedUrl(item.proof_url,300);
+
+   if(!linkError && linkData && linkData.signedUrl){
+    const bukti=document.createElement('a');
+    bukti.href=linkData.signedUrl;
+    bukti.target='_blank';
+    bukti.rel='noopener noreferrer';
+    bukti.textContent='LIHAT BUKTI TRANSFER';
+    bukti.style.display='inline-block';
+    bukti.style.margin='8px 0 14px';
+    bukti.style.color='#d8b45b';
+    card.append(bukti);
+   }else{
+    const gagal=document.createElement('p');
+    gagal.textContent='Bukti transfer tidak dapat dibuka: '+
+     (linkError?.message||'URL tidak tersedia');
+    card.append(gagal);
+   }
+  }
+
+  const tombol=document.createElement('button');
+  tombol.textContent='SETUJUI TOP UP';
+  tombol.onclick=()=>prosesPersetujuanTopup(item.id,tombol);
+  card.append(tombol);
+
+  area.append(card);
+ }
+}
+
+async function prosesPersetujuanTopup(topupId,tombol){
+ if(!confirm('Setujui pengajuan ini? Saldo mitra akan langsung bertambah sesuai nominal pengajuan.')) return;
+
+ tombol.disabled=true;
+ tombol.textContent='MEMPROSES...';
+
+ const {data,error}=await db.rpc(
+  'gocut_approve_topup',
+  {p_topup_id:topupId}
+ );
+
+ if(error){
+  alert('Gagal menyetujui top up: '+error.message);
+  tombol.disabled=false;
+  tombol.textContent='SETUJUI TOP UP';
+  return;
+ }
+
+ alert(data||'Top up berhasil disetujui.');
+
+ await muatPengajuanTopup();
+ await muatDashboardKeuangan();
 }
 
 async function logoutAdmin(){
