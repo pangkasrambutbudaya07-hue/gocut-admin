@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -22,12 +22,14 @@ small{color:#bbb}
 </style>
 </head>
 <body>
+
 <header>
 <h2 class="gold">GoCut Admin</h2>
 <small>Panel pengelolaan mitra GoCut</small>
 </header>
 
 <main>
+
 <section id="login" class="card">
 <h3 class="gold">Login Administrator</h3>
 <label>Email admin</label>
@@ -39,13 +41,29 @@ small{color:#bbb}
 </section>
 
 <section id="dashboard" class="hidden">
+
 <div class="card">
 <h3 class="gold">Dashboard Mitra</h3>
 <p>Daftar mitra yang menunggu pemeriksaan.</p>
 <button onclick="muatMitra()">MUAT ULANG</button>
 <button class="outline" onclick="logoutAdmin()">KELUAR</button>
 </div>
+
 <div id="daftarMitra"></div>
+
+<div class="card">
+<h3 class="gold">Laporan Komisi GoCut</h3>
+
+<p>Total Komisi GoCut:</p>
+<h2 id="totalKomisi" class="gold">Rp0</h2>
+
+<p id="jumlahTransaksi">Jumlah transaksi: 0</p>
+
+<button onclick="muatLaporanKomisi()">MUAT LAPORAN</button>
+
+<div id="daftarKomisi"></div>
+</div>
+
 </section>
 </main>
 
@@ -58,14 +76,21 @@ async function loginAdmin(){
  const email=document.getElementById('email').value.trim();
  const password=document.getElementById('password').value;
  const pesan=document.getElementById('pesan');
+
  pesan.textContent='Memeriksa login...';
 
  const {data,error}=await db.auth.signInWithPassword({email,password});
- if(error){pesan.textContent=error.message;return;}
+
+ if(error){
+  pesan.textContent=error.message;
+  return;
+ }
 
  document.getElementById('login').classList.add('hidden');
  document.getElementById('dashboard').classList.remove('hidden');
+
  await muatMitra();
+ await muatLaporanKomisi();
 }
 
 async function muatMitra(){
@@ -105,47 +130,115 @@ async function muatMitra(){
   const status=document.createElement('p');
   status.textContent='Status: '+m.verification_status;
 
-    const setuju = document.createElement('button');
-  setuju.textContent = 'SETUJUI MITRA';
-  setuju.onclick = () => prosesMitra(m.user_id, 'approved');
+  const setuju=document.createElement('button');
+  setuju.textContent='SETUJUI MITRA';
+  setuju.onclick=()=>prosesMitra(m.user_id,'approved');
 
-  const tolak = document.createElement('button');
-  tolak.textContent = 'TOLAK MITRA';
-  tolak.className = 'outline';
-  tolak.style.marginLeft = '10px';
-  tolak.onclick = () => prosesMitra(m.user_id, 'rejected');
+  const tolak=document.createElement('button');
+  tolak.textContent='TOLAK MITRA';
+  tolak.className='outline';
+  tolak.style.marginLeft='10px';
+  tolak.onclick=()=>prosesMitra(m.user_id,'rejected');
 
   card.append(judul,nama,wa,alamat,status,setuju,tolak);
   area.append(card);
  });
 }
- async function prosesMitra(userId, status) {
-  const tindakan = status === 'approved' ? 'MENYETUJUI' : 'MENOLAK';
 
-  if (!confirm('Yakin ingin ' + tindakan + ' mitra ini?')) {
-    return;
+async function prosesMitra(userId,status){
+ const tindakan=status==='approved'?'MENYETUJUI':'MENOLAK';
+
+ if(!confirm('Yakin ingin '+tindakan+' mitra ini?')){
+  return;
+ }
+
+ const {data,error}=await db.rpc(
+  'gocut_admin_review_partner',
+  {
+   p_user_id:userId,
+   p_status:status
   }
+ );
 
-  const { data, error } = await db.rpc(
-    'gocut_admin_review_partner',
-    {
-      p_user_id: userId,
-      p_status: status
-    }
+ if(error){
+  alert('Gagal memproses mitra: '+error.message);
+  return;
+ }
+
+ alert(data||'Status mitra berhasil diperbarui.');
+ await muatMitra();
+}
+
+async function muatLaporanKomisi(){
+ const area=document.getElementById('daftarKomisi');
+ const total=document.getElementById('totalKomisi');
+ const jumlah=document.getElementById('jumlahTransaksi');
+
+ area.innerHTML='<p>Memuat laporan...</p>';
+ total.textContent='Menghitung...';
+
+ const {data,error}=await db.rpc(
+  'gocut_admin_commission_report'
+ );
+
+ if(error){
+  area.textContent='Gagal memuat laporan: '+error.message;
+  total.textContent='Rp0';
+  jumlah.textContent='Jumlah transaksi: 0';
+  return;
+ }
+
+ const daftar=data||[];
+
+ const totalKomisi=daftar.reduce(
+  (sum,item)=>sum+Number(item.commission_amount||0),0
+ );
+
+ total.textContent='Rp'+totalKomisi.toLocaleString('id-ID');
+ jumlah.textContent='Jumlah transaksi: '+daftar.length;
+
+ if(daftar.length===0){
+  area.innerHTML='<p class="muted">Belum ada komisi GoCut.</p>';
+  return;
+ }
+
+ area.innerHTML='';
+
+ daftar.forEach(item=>{
+  const card=document.createElement('div');
+  card.className='card';
+
+  const judul=document.createElement('h3');
+  judul.className='gold';
+  judul.textContent='Komisi GoCut';
+
+  const nilai=document.createElement('p');
+  nilai.textContent='Komisi: Rp'+Number(item.commission_amount).toLocaleString('id-ID');
+
+  const mitra=document.createElement('p');
+  mitra.textContent='ID Mitra: '+(item.partner_id||'-');
+
+  const pesanan=document.createElement('p');
+  pesanan.textContent='ID Pesanan: '+(item.order_id||'-');
+
+  const tanggal=document.createElement('p');
+  tanggal.textContent='Tanggal: '+(
+   item.transaction_date
+    ? new Date(item.transaction_date).toLocaleString('id-ID')
+    : '-'
   );
 
-  if (error) {
-    alert('Gagal memproses mitra: ' + error.message);
-    return;
-  }
+  card.append(judul,nilai,mitra,pesanan,tanggal);
+  area.append(card);
+ });
+}
 
-  alert(data || 'Status mitra berhasil diperbarui.');
-  await muatMitra();
- }
 async function logoutAdmin(){
  await db.auth.signOut();
  location.reload();
 }
 </script>
+
 </body>
 </html>
+```
