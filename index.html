@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GoCut Admin</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101010;color:#fff;font-family:Arial,sans-serif}
@@ -19,8 +20,19 @@ button:disabled{opacity:.5}
 .outline{background:#333;color:white}
 .hidden{display:none}
 small{color:#bbb}
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.stat{background:#151515;border:1px solid #444;border-radius:10px;padding:16px}
+.stat p{color:#bbb;margin:0 0 10px;font-size:14px}
+.stat h2{margin:0;color:#d8b45b;font-size:22px;overflow-wrap:anywhere}
+.section-title{margin-top:0}
+@media(max-width:500px){
+ .stat-grid{grid-template-columns:1fr 1fr}
+ .stat{padding:12px}
+ .stat h2{font-size:18px}
+}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -41,6 +53,37 @@ small{color:#bbb}
 </section>
 
 <section id="dashboard" class="hidden">
+
+<div class="card">
+<h3 class="gold">Dashboard Keuangan GoCut</h3>
+
+<div class="stat-grid">
+
+<div class="stat">
+<p>Total Omzet Terbayar</p>
+<h2 id="totalOmzet">Rp0</h2>
+</div>
+
+<div class="stat">
+<p>Total Komisi GoCut</p>
+<h2 id="totalKomisiDashboard">Rp0</h2>
+</div>
+
+<div class="stat">
+<p>Pesanan Selesai</p>
+<h2 id="jumlahPesananSelesai">0</h2>
+</div>
+
+<div class="stat">
+<p>Mitra Sedang Online</p>
+<h2 id="jumlahMitraAktif">0</h2>
+</div>
+
+</div>
+
+<p id="pesanKeuangan" class="gold"></p>
+<button onclick="muatDashboardKeuangan()">MUAT ULANG KEUANGAN</button>
+</div>
 
 <div class="card">
 <h3 class="gold">Dashboard Mitra</h3>
@@ -70,7 +113,15 @@ small{color:#bbb}
 <script>
 const SUPABASE_URL = "https://jfiouyyyadpkvvdvnbgc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_tIBdXI2mM8XOQfprBmTi2w_vI8taKEp";
-const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const db = window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY
+);
+
+function rupiah(nilai){
+ return 'Rp'+Number(nilai||0).toLocaleString('id-ID');
+}
 
 async function loginAdmin(){
  const email=document.getElementById('email').value.trim();
@@ -79,7 +130,10 @@ async function loginAdmin(){
 
  pesan.textContent='Memeriksa login...';
 
- const {data,error}=await db.auth.signInWithPassword({email,password});
+ const {data,error}=await db.auth.signInWithPassword({
+  email,
+  password
+ });
 
  if(error){
   pesan.textContent=error.message;
@@ -91,6 +145,43 @@ async function loginAdmin(){
 
  await muatMitra();
  await muatLaporanKomisi();
+ await muatDashboardKeuangan();
+}
+
+async function muatDashboardKeuangan(){
+ const pesan=document.getElementById('pesanKeuangan');
+
+ pesan.textContent='Memuat data keuangan...';
+
+ const {data,error}=await db.rpc(
+  'gocut_admin_finance_dashboard'
+ );
+
+ if(error){
+  pesan.textContent='Gagal memuat keuangan: '+error.message;
+  return;
+ }
+
+ const hasil=data && data.length ? data[0] : null;
+
+ if(!hasil){
+  pesan.textContent='Data dashboard belum tersedia.';
+  return;
+ }
+
+ document.getElementById('totalOmzet').textContent=
+  rupiah(hasil.total_omzet);
+
+ document.getElementById('totalKomisiDashboard').textContent=
+  rupiah(hasil.total_komisi);
+
+ document.getElementById('jumlahPesananSelesai').textContent=
+  Number(hasil.jumlah_pesanan_selesai||0).toLocaleString('id-ID');
+
+ document.getElementById('jumlahMitraAktif').textContent=
+  Number(hasil.jumlah_mitra_aktif||0).toLocaleString('id-ID');
+
+ pesan.textContent='Data keuangan berhasil diperbarui.';
 }
 
 async function muatMitra(){
@@ -166,7 +257,9 @@ async function prosesMitra(userId,status){
  }
 
  alert(data||'Status mitra berhasil diperbarui.');
+
  await muatMitra();
+ await muatDashboardKeuangan();
 }
 
 async function muatLaporanKomisi(){
@@ -194,11 +287,11 @@ async function muatLaporanKomisi(){
   (sum,item)=>sum+Number(item.commission_amount||0),0
  );
 
- total.textContent='Rp'+totalKomisi.toLocaleString('id-ID');
+ total.textContent=rupiah(totalKomisi);
  jumlah.textContent='Jumlah transaksi: '+daftar.length;
 
  if(daftar.length===0){
-  area.innerHTML='<p class="muted">Belum ada komisi GoCut.</p>';
+  area.innerHTML='<p>Belum ada komisi GoCut.</p>';
   return;
  }
 
@@ -213,7 +306,7 @@ async function muatLaporanKomisi(){
   judul.textContent='Komisi GoCut';
 
   const nilai=document.createElement('p');
-  nilai.textContent='Komisi: Rp'+Number(item.commission_amount).toLocaleString('id-ID');
+  nilai.textContent='Komisi: '+rupiah(item.commission_amount);
 
   const mitra=document.createElement('p');
   mitra.textContent='ID Mitra: '+(item.partner_id||'-');
@@ -241,4 +334,3 @@ async function logoutAdmin(){
 
 </body>
 </html>
-```
